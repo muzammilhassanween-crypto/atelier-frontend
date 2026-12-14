@@ -1,5 +1,4 @@
 
-
 const { createApp } = Vue;
 
 createApp({
@@ -22,10 +21,10 @@ createApp({
             customerPhone: "",
             confirmation: "",
 
-            // Backend API address
-            apiUrl : "https://atelier-backend-m01032133.onrender.com",,
+            // Live Render backend API
+            apiUrl: "https://atelier-backend-4r8f.onrender.com",
 
-            // Lessons will be loaded from MongoDB
+            // Lessons loaded from MongoDB
             lessons: [],
 
             // Prevent duplicate checkout requests
@@ -33,13 +32,13 @@ createApp({
         };
     },
 
-    // Runs automatically when Vue loads the website
+    // Load lessons when the website starts
     async mounted() {
         await this.loadLessons();
     },
 
     computed: {
-        // Sort lessons without modifying the original array
+        // Sort lessons
         sortedLessons() {
             return [...this.lessons].sort((a, b) => {
                 const first = a[this.sortBy];
@@ -47,11 +46,11 @@ createApp({
 
                 let comparison;
 
-                if (typeof first === "number") {
+                if (typeof first === "number" && typeof second === "number") {
                     comparison = first - second;
                 } else {
-                    comparison = String(first).localeCompare(
-                        String(second)
+                    comparison = String(first ?? "").localeCompare(
+                        String(second ?? "")
                     );
                 }
 
@@ -61,7 +60,7 @@ createApp({
             });
         },
 
-        // Calculate the total price of lessons in the cart
+        // Calculate total cart price
         cartTotal() {
             return this.cart.reduce((total, lessonId) => {
                 const lesson = this.getLesson(lessonId);
@@ -72,7 +71,7 @@ createApp({
             }, 0);
         },
 
-        // Check whether the customer entered valid details
+        // Validate customer information
         canCheckout() {
             const validName =
                 /^[A-Za-z ]+$/.test(this.customerName) &&
@@ -82,15 +81,17 @@ createApp({
                 /^[0-9]+$/.test(this.customerPhone) &&
                 this.customerPhone.length > 0;
 
-            return this.cart.length > 0 &&
-                   validName &&
-                   validPhone &&
-                   !this.isCheckingOut;
+            return (
+                this.cart.length > 0 &&
+                validName &&
+                validPhone &&
+                !this.isCheckingOut
+            );
         }
     },
 
     methods: {
-        // GET: Retrieve all lessons from the backend
+        // GET: Load lessons from MongoDB through Render
         async loadLessons() {
             try {
                 const response = await fetch(
@@ -103,8 +104,11 @@ createApp({
 
                 const data = await response.json();
 
-                // MongoDB uses "space" while the frontend
-                // uses "spaces". Convert it here.
+                if (!Array.isArray(data)) {
+                    throw new Error("Invalid lessons response");
+                }
+
+                // Convert MongoDB "space" to frontend "spaces"
                 this.lessons = data.map(lesson => ({
                     ...lesson,
                     spaces: lesson.space
@@ -118,14 +122,14 @@ createApp({
             }
         },
 
-        // Find a lesson using its numeric ID
+        // Find a lesson by ID
         getLesson(id) {
             return this.lessons.find(
                 lesson => lesson.id === id
             );
         },
 
-        // Add one lesson place to the shopping cart
+        // Add a lesson to the cart
         addToCart(lesson) {
             if (lesson.spaces <= 0) {
                 return;
@@ -133,8 +137,7 @@ createApp({
 
             this.cart.push(lesson.id);
 
-            // Temporarily reduce spaces in the frontend.
-            // MongoDB is updated only during checkout.
+            // Temporarily decrease displayed availability
             lesson.spaces--;
 
             this.confirmation = "";
@@ -146,34 +149,32 @@ createApp({
             const lesson = this.getLesson(lessonId);
 
             if (lesson) {
-                // Restore the space in the frontend
                 lesson.spaces++;
             }
 
             this.cart.splice(index, 1);
         },
 
-        // Open or close the shopping cart
+        // Show or hide the shopping cart
         toggleCart() {
             if (this.cart.length === 0 && !this.showCart) {
                 return;
             }
 
             this.showCart = !this.showCart;
+
             window.scrollTo(0, 0);
         },
 
-        // PUT: Update a lesson's availability in MongoDB
+        // PUT: Update lesson availability
         async updateLessonSpace(lessonId, newSpace) {
             const response = await fetch(
                 `${this.apiUrl}/lessons/${lessonId}`,
                 {
                     method: "PUT",
-
                     headers: {
                         "Content-Type": "application/json"
                     },
-
                     body: JSON.stringify({
                         space: newSpace
                     })
@@ -189,17 +190,15 @@ createApp({
             return response.json();
         },
 
-        // POST: Save the customer's order in MongoDB
+        // POST: Save an order in MongoDB
         async saveOrder(name, phone, lessonIds) {
             const response = await fetch(
                 `${this.apiUrl}/orders`,
                 {
                     method: "POST",
-
                     headers: {
                         "Content-Type": "application/json"
                     },
-
                     body: JSON.stringify({
                         name: name,
                         phone: phone,
@@ -215,7 +214,7 @@ createApp({
             return response.json();
         },
 
-        // Complete checkout using the backend API
+        // Complete checkout
         async checkout() {
             if (!this.canCheckout) {
                 return;
@@ -232,7 +231,7 @@ createApp({
             const total = this.cartTotal;
 
             try {
-                // Refresh availability from MongoDB before booking
+                // Get latest availability
                 const response = await fetch(
                     `${this.apiUrl}/lessons`
                 );
@@ -245,15 +244,14 @@ createApp({
 
                 const currentLessons = await response.json();
 
-                // Count how many spaces are being booked
-                // for each lesson
+                // Count places requested per lesson
                 const quantities = {};
 
                 for (const id of lessonIds) {
                     quantities[id] = (quantities[id] || 0) + 1;
                 }
 
-                // Verify that enough spaces are available
+                // Check available spaces
                 for (const [id, quantity] of Object.entries(quantities)) {
                     const lesson = currentLessons.find(
                         item => item.id === Number(id)
@@ -266,14 +264,14 @@ createApp({
                     }
                 }
 
-                // Save the customer order
+                // Save order to MongoDB
                 await this.saveOrder(
                     name,
                     phone,
                     lessonIds
                 );
 
-                // Update remaining spaces for each booked lesson
+                // Update spaces in MongoDB
                 for (const [id, quantity] of Object.entries(quantities)) {
                     const lesson = currentLessons.find(
                         item => item.id === Number(id)
@@ -288,16 +286,16 @@ createApp({
                     );
                 }
 
-                // Clear the cart after successful checkout
+                // Clear cart and customer details
                 this.cart = [];
-
                 this.customerName = "";
                 this.customerPhone = "";
                 this.showCart = false;
 
-                // Reload updated availability from MongoDB
+                // Refresh lessons
                 await this.loadLessons();
 
+                // Show confirmation
                 this.confirmation =
                     `Thank you, ${name}! Your booking for ` +
                     `${count} place(s), totalling £${total}, ` +
