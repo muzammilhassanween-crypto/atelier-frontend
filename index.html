@@ -10,6 +10,9 @@
     <link rel="stylesheet" href="style.css">
 </head>
 
+</head>
+
+<body>
 <div id="app" v-cloak>
 
     <!-- Navigation -->
@@ -264,7 +267,7 @@
                 ×
             </button>
 
-            <h3>Booking Confirmed!</h3>
+            <h3>{{ confirmation.startsWith("Thank you") ? "Booking Confirmed!" : "Notice" }}</h3>
             <p>{{ confirmation }}</p>
         </div>
 
@@ -281,10 +284,10 @@
 
 </div>
 
-<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 <script src="app.js"></script>
 
 </body>
 </html>
-
-
