@@ -1,0 +1,5 @@
+.vscode/
+backup/
+frontend-backup/
+original-backup/
+.DS_Store

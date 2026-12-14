@@ -1,0 +1,290 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>ATELIER | After-School Learning</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<div id="app" v-cloak>
+
+    <!-- Navigation -->
+    <header class="navbar">
+        <a href="#home" class="logo"
+           @click="showCart = false">
+            ATELIER<span>.</span>
+        </a>
+
+        <nav>
+            <a href="#home" @click="showCart = false">Home</a>
+            <a href="#lessons" @click="showCart = false">
+                Explore Classes
+            </a>
+            <a href="#story" @click="showCart = false">
+                Our Story
+            </a>
+        </nav>
+
+        <button class="cart-toggle"
+                @click="toggleCart"
+                :disabled="cart.length === 0 && !showCart">
+            {{ showCart ? "Browse Classes" : "Cart (" + cart.length + ")" }}
+        </button>
+    </header>
+
+    <main>
+
+        <!-- Main catalogue view -->
+        <template v-if="!showCart">
+
+            <section class="hero" id="home">
+                <video class="hero-video"
+                       autoplay muted loop playsinline>
+                    <source src="videos/hero.mp4"
+                            type="video/mp4">
+                </video>
+
+                <div class="hero-overlay"></div>
+
+                <div class="hero-content">
+                    <p class="eyebrow">BEYOND THE CLASSROOM</p>
+                    <h1>Curiosity has<br><em>no limits.</em></h1>
+                    <p>{{ tagline }}</p>
+
+                    <a href="#lessons" class="hero-button">
+                        Explore Experiences
+                    </a>
+                </div>
+            </section>
+
+            <section class="intro" id="story">
+                <p class="eyebrow">WELCOME TO ATELIER</p>
+                <h2>Where learning becomes an adventure.</h2>
+                <p>
+                    Discover inspiring after-school experiences
+                    designed to spark imagination, confidence
+                    and new skills.
+                </p>
+            </section>
+
+            <!-- Lesson catalogue -->
+            <section class="lessons-section" id="lessons">
+
+                <div class="section-heading">
+                    <p class="eyebrow">THE COLLECTION</p>
+                    <h2>Find your next adventure</h2>
+                    <p>Choose a class and reserve a place.</p>
+                </div>
+
+                <!-- Sorting -->
+                <div class="sort-controls">
+                    <label for="sortBy">Sort by</label>
+
+                    <select id="sortBy" v-model="sortBy">
+                        <option value="subject">Subject</option>
+                        <option value="location">Location</option>
+                        <option value="price">Price</option>
+                        <option value="spaces">Spaces</option>
+                    </select>
+
+                    <select v-model="sortOrder"
+                            aria-label="Sort direction">
+                        <option value="asc">Ascending</option>
+                        <option value="desc">Descending</option>
+                    </select>
+                </div>
+
+                <!-- Exactly one grid and one lesson loop -->
+                <div class="lessons-grid">
+
+                    <article class="lesson-card"
+                             v-for="lesson in sortedLessons"
+                             :key="lesson.id">
+
+                        <div class="lesson-image"
+                             :style="{ background: lesson.background }">
+
+                            <span class="lesson-category">
+                                {{ lesson.category }}
+                            </span>
+
+                            <span class="lesson-symbol">
+                                {{ lesson.symbol }}
+                            </span>
+                        </div>
+
+                        <div class="lesson-details">
+
+                            <span class="lesson-location">
+                                {{ lesson.location }}
+                            </span>
+
+                            <h3>{{ lesson.subject }}</h3>
+
+                            <p>{{ lesson.description }}</p>
+
+                            <div class="lesson-footer">
+                                <div>
+                                    <span class="price-label">FROM</span>
+                                    <strong>£{{ lesson.price }}</strong>
+                                </div>
+
+                                <span class="spaces">
+                                    {{ lesson.spaces }} spaces
+                                </span>
+                            </div>
+
+                            <button class="add-cart-button"
+                                    @click="addToCart(lesson)"
+                                    :disabled="lesson.spaces === 0">
+
+                                {{ lesson.spaces === 0
+                                    ? "Sold Out"
+                                    : "Add to Cart +" }}
+                            </button>
+
+                        </div>
+                    </article>
+                </div>
+            </section>
+        </template>
+
+        <!-- Shopping cart -->
+        <section v-else class="cart-page">
+
+            <button class="back-link"
+                    @click="showCart = false">
+                ← Continue browsing
+            </button>
+
+            <p class="eyebrow">YOUR SELECTION</p>
+            <h1>Shopping Cart</h1>
+
+            <p v-if="cart.length === 0">
+                Your cart is empty.
+            </p>
+
+            <div v-else class="checkout-layout">
+
+                <div class="cart-items">
+
+                    <article class="cart-item"
+                             v-for="(lessonId, index) in cart"
+                             :key="index">
+
+                        <div>
+                            <span class="lesson-location">
+                                {{ getLesson(lessonId).location }}
+                            </span>
+
+                            <h3>
+                                {{ getLesson(lessonId).subject }}
+                            </h3>
+
+                            <p>One reserved place</p>
+                        </div>
+
+                        <div class="cart-item-actions">
+                            <strong>
+                                £{{ getLesson(lessonId).price }}
+                            </strong>
+
+                            <button @click="removeFromCart(index)">
+                                Remove
+                            </button>
+                        </div>
+                    </article>
+                </div>
+
+                <!-- Checkout -->
+                <aside class="checkout-panel">
+
+                    <h2>Order Summary</h2>
+
+                    <div class="summary-row">
+                        <span>Bookings ({{ cart.length }})</span>
+                        <strong>£{{ cartTotal }}</strong>
+                    </div>
+
+                    <div class="summary-row total">
+                        <span>Total</span>
+                        <strong>£{{ cartTotal }}</strong>
+                    </div>
+
+                    <form @submit.prevent="checkout" novalidate>
+
+                        <label for="customerName">
+                            Full Name
+                        </label>
+
+                        <input id="customerName"
+                               type="text"
+                               v-model.trim="customerName"
+                               placeholder="Enter your name">
+
+                        <small>Letters and spaces only.</small>
+
+                        <label for="customerPhone">
+                            Phone Number
+                        </label>
+
+                        <input id="customerPhone"
+                               type="text"
+                               v-model.trim="customerPhone"
+                               placeholder="Enter your phone number">
+
+                        <small>Numbers only.</small>
+
+                        <button class="checkout-button"
+                                type="submit"
+                                :disabled="!canCheckout">
+
+                            Confirm Booking
+                        </button>
+                    </form>
+
+                    <p class="demo-note">
+                        Demo checkout only. No payment is taken.
+                    </p>
+                </aside>
+            </div>
+        </section>
+
+        <!-- Confirmation -->
+        <div v-if="confirmation"
+             class="confirmation"
+             role="status">
+
+            <button class="dismiss"
+                    @click="confirmation = ''">
+                ×
+            </button>
+
+            <h3>Booking Confirmed!</h3>
+            <p>{{ confirmation }}</p>
+        </div>
+
+    </main>
+
+    <footer class="footer">
+        <div>
+            <strong>ATELIER.</strong>
+            <p>Curiosity has no limits.</p>
+        </div>
+
+        <span>© 2026 ATELIER. A student project.</span>
+    </footer>
+
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
+
+
