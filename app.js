@@ -23,7 +23,7 @@ createApp({
             confirmation: "",
 
             // Backend API address
-            apiUrl: "http://localhost:3000",
+            apiUrl : "https://atelier-backend-m01032133.onrender.com",,
 
             // Lessons will be loaded from MongoDB
             lessons: [],
